@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NER y Clasificación de Documentos Médicos | Proyecto TIC</title>
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #0A4D68;
+            --secondary: #088395;
+            --accent: #05C3DD;
+            --light: #FFFADD;
+            --dark: #1A1A2E;
+            --gradient: linear-gradient(135deg, #0A4D68 0%, #088395 50%, #05C3DD 100%);
+            --shadow: 0 20px 60px rgba(8, 131, 149, 0.3);
+        }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: linear-gradient(to bottom, #FFFADD 0%, #ffffff 100%);
+            color: var(--dark);
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
+
+        /* Hero Section */
+        .hero {
+            min-height: 100vh;
+            background: var(--gradient);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            width: 150%;
+            height: 150%;
+            background: radial-gradient(circle at 30% 50%, rgba(255, 250, 221, 0.1) 0%, transparent 50%),
+                        radial-gradient(circle at 70% 60%, rgba(5, 195, 221, 0.15) 0%, transparent 50%);
+            animation: pulse 8s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            50% { transform: scale(1.1) rotate(5deg); }
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 2;
+            max-width: 1200px;
+            text-align: center;
+        }
+
+        .hero-tag {
+            display: inline-block;
+            padding: 0.5rem 1.5rem;
+            background: rgba(255, 250, 221, 0.2);
+            border: 2px solid var(--light);
+            border-radius: 50px;
+            color: var(--light);
+            font-size: 0.9rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 2rem;
+            animation: slideDown 0.8s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h1 {
+            font-family: 'Unbounded', sans-serif;
+            font-size: clamp(2.5rem, 6vw, 4.5rem);
+            font-weight: 800;
+            color: var(--light);
+            line-height: 1.1;
+            margin-bottom: 1.5rem;
+            animation: fadeInUp 1s ease-out 0.2s both;
+        }
+
+        .hero-subtitle {
+            font-size: clamp(1.1rem, 2vw, 1.4rem);
+            color: rgba(255, 250, 221, 0.9);
+            margin-bottom: 2rem;
+            font-weight: 400;
+            animation: fadeInUp 1s ease-out 0.4s both;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hero-meta {
+            display: flex;
+            gap: 3rem;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 3rem;
+            animation: fadeInUp 1s ease-out 0.6s both;
+        }
+
+        .meta-item {
+            text-align: left;
+        }
+
+        .meta-label {
+            font-size: 0.85rem;
+            color: rgba(255, 250, 221, 0.7);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 0.3rem;
+        }
+
+        .meta-value {
+            font-size: 1.1rem;
+            color: var(--light);
+            font-weight: 600;
+        }
+
+        .scroll-indicator {
+            position: absolute;
+            bottom: 3rem;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30px;
+            height: 50px;
+            border: 2px solid var(--light);
+            border-radius: 20px;
+            display: flex;
+            justify-content: center;
+            padding-top: 8px;
+            animation: fadeIn 1s ease-out 1s both;
+        }
+
+        .scroll-indicator::before {
+            content: '';
+            width: 4px;
+            height: 8px;
+            background: var(--light);
+            border-radius: 4px;
+            animation: scrollDown 2s ease-in-out infinite;
+        }
+
+        @keyframes scrollDown {
+            0%, 100% { transform: translateY(0); opacity: 1; }
+            50% { transform: translateY(12px); opacity: 0.3; }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Container */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 5rem 2rem;
+        }
+
+        /* Section Header */
+        .section-header {
+            text-align: center;
+            margin-bottom: 4rem;
+            position: relative;
+        }
+
+        .section-number {
+            font-family: 'Unbounded', sans-serif;
+            font-size: 1rem;
+            color: var(--accent);
+            font-weight: 600;
+            letter-spacing: 3px;
+            margin-bottom: 0.5rem;
+        }
+
+        h2 {
+            font-family: 'Unbounded', sans-serif;
+            font-size: clamp(2rem, 4vw, 3rem);
+            font-weight: 800;
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+
+        .section-description {
+            font-size: 1.1rem;
+            color: #666;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        /* Problem Grid */
+        .problem-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .problem-card {
+            background: white;
+            border-radius: 20px;
+            padding: 2.5rem;
+            box-shadow: var(--shadow);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .problem-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--gradient);
+        }
+
+        .problem-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 25px 70px rgba(8, 131, 149, 0.4);
+        }
+
+        .problem-icon {
+            width: 60px;
+            height: 60px;
+            background: var(--gradient);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .problem-card h3 {
+            font-family: 'Unbounded', sans-serif;
+            font-size: 1.3rem;
+            color: var(--primary);
+            margin-bottom: 0.8rem;
+            font-weight: 700;
+        }
+
+        .problem-card p {
+            color: #555;
+            line-height: 1.6;
+        }
+
+        /* Objectives Section */
+        .objectives-container {
+            background: white;
+            border-radius: 30px;
+            padding: 4rem 3rem;
+            box-shadow: var(--shadow);
+            margin-top: 3rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .objectives-container::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(5, 195, 221, 0.05) 0%, transparent 70%);
+        }
+
+        .objective-main {
+            background: var(--gradient);
+            color: white;
+            border-radius: 20px;
+            padding: 3rem;
+            margin-bottom: 3rem;
+            position: relative;
+        }
+
+        .objective-main h3 {
+            font-family: 'Unbounded', sans-serif;
+            font-size: 1.8rem;
+            margin-bottom: 1rem;
+            font-weight: 700;
+        }
+
+        .objective-specific {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .spec-item {
+            padding: 1.5rem;
+            border-left: 4px solid var(--accent);
+            background: rgba(5, 195, 221, 0.05);
+            border-radius: 10px;
+            transition: transform 0.3s ease;
+        }
+
+        .spec-item:hover {
+            transform: translateX(10px);
+        }
+
+        .spec-number {
+            font-family: 'Unbounded', sans-serif;
+            font-size: 2rem;
+            color: var(--secondary);
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Methodology Section */
+        .methodology-timeline {
+            position: relative;
+            padding: 2rem 0;
+        }
+
+        .timeline-item {
+            display: grid;
+            grid-template-columns: 1fr 40px 1fr;
+            gap: 2rem;
+            margin-bottom: 3rem;
+            align-items: center;
+        }
+
+        .timeline-item:nth-child(even) .timeline-content:first-child {
+            order: 3;
+        }
+
+        .timeline-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .timeline-content h3 {
+            font-family: 'Unbounded', sans-serif;
+            color: var(--primary);
+            margin-bottom: 1rem;
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .timeline-dot {
+            width: 40px;
+            height: 40px;
+            background: var(--gradient);
+            border-radius: 50%;
+            position: relative;
+            box-shadow: 0 0 0 8px rgba(5, 195, 221, 0.2);
+        }
+
+        .timeline-line {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(to bottom, var(--accent), var(--secondary));
+            top: 0;
+            z-index: -1;
+        }
+
+        /* Results Section */
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .result-card {
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            transition: transform 0.3s ease;
+        }
+
+        .result-card:hover {
+            transform: scale(1.02);
+        }
+
+        .result-header {
+            background: var(--gradient);
+            color: white;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .result-header h3 {
+            font-family: 'Unbounded', sans-serif;
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+        }
+
+        .result-body {
+            padding: 2rem;
+        }
+
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .metric-row:last-child {
+            border-bottom: none;
+        }
+
+        .metric-label {
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .metric-value {
+            font-family: 'Unbounded', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        /* Comparison Table */
+        .comparison-table {
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            margin-top: 3rem;
+        }
+
+        .comparison-table table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .comparison-table th {
+            background: var(--gradient);
+            color: white;
+            padding: 1.5rem;
+            text-align: left;
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+
+        .comparison-table td {
+            padding: 1.2rem 1.5rem;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .comparison-table tr:hover {
+            background: rgba(5, 195, 221, 0.05);
+        }
+
+        .model-name {
+            font-weight: 600;
+            color: var(--primary);
+        }
+
+        .score-high {
+            color: #059669;
+            font-weight: 700;
+        }
+
+        .score-medium {
+            color: #d97706;
+            font-weight: 700;
+        }
+
+        .score-low {
+            color: #dc2626;
+            font-weight: 700;
+        }
+
+        /* Conclusions */
+        .conclusions-grid {
+            display: grid;
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .conclusion-item {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            border-left: 6px solid var(--accent);
+            transition: all 0.3s ease;
+        }
+
+        .conclusion-item:hover {
+            box-shadow: var(--shadow);
+            transform: translateX(5px);
+        }
+
+        .conclusion-item p {
+            font-size: 1.05rem;
+            line-height: 1.8;
+            color: #444;
+        }
+
+        /* Recommendations */
+        .recommendations-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .recommendation-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+            padding: 2.5rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .recommendation-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--gradient);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .recommendation-card:hover::before {
+            opacity: 0.05;
+        }
+
+        .rec-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .recommendation-card p {
+            position: relative;
+            z-index: 2;
+            line-height: 1.7;
+            color: #555;
+        }
+
+        /* Footer */
+        footer {
+            background: var(--dark);
+            color: white;
+            padding: 4rem 2rem 2rem;
+            text-align: center;
+        }
+
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .footer-title {
+            font-family: 'Unbounded', sans-serif;
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            font-weight: 700;
+        }
+
+        .footer-info {
+            display: flex;
+            justify-content: center;
+            gap: 3rem;
+            margin: 2rem 0;
+            flex-wrap: wrap;
+        }
+
+        .footer-item {
+            text-align: left;
+        }
+
+        .footer-label {
+            font-size: 0.85rem;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 0.3rem;
+        }
+
+        .footer-value {
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .footer-copy {
+            margin-top: 3rem;
+            padding-top: 2rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 0.9rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .timeline-item {
+                grid-template-columns: 1fr;
+            }
+
+            .timeline-dot {
+                display: none;
+            }
+
+            .timeline-item .timeline-content:first-child {
+                order: 1 !important;
+            }
+
+            .hero-meta {
+                gap: 1.5rem;
+            }
+
+            .footer-info {
+                gap: 1.5rem;
+            }
+
+            .comparison-table {
+                overflow-x: auto;
+            }
+        }
+
+        /* Animations on scroll */
+        .fade-in {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+
+        .fade-in.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-content">
+            <div class="hero-tag">Proyecto de Titulación</div>
+            <h1>NER y Clasificación Automática de Documentos Médicos</h1>
+            <p class="hero-subtitle">Aplicación de Transformers en el Procesamiento de Textos Clínicos en Español</p>
+            
+            <div class="hero-meta">
+                <div class="meta-item">
+                    <div class="meta-label">Estudiante</div>
+                    <div class="meta-value">Kevin Joel Bustamante Moncayo</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">Directora</div>
+                    <div class="meta-value">Ruth María Reategui Rojas</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">Fecha</div>
+                    <div class="meta-value">03 de Diciembre, 2025</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">Carrera</div>
+                    <div class="meta-value">Computación</div>
+                </div>
+            </div>
+        </div>
+        <div class="scroll-indicator"></div>
+    </section>
+
+    <!-- Problemática -->
+    <section class="container fade-in">
+        <div class="section-header">
+            <div class="section-number">01</div>
+            <h2>Problemática</h2>
+            <p class="section-description">Los desafíos actuales en el procesamiento de documentos médicos en español</p>
+        </div>
+
+        <div class="problem-grid">
+            <div class="problem-card">
+                <div class="problem-icon">📄</div>
+                <h3>Datos No Estructurados</h3>
+                <p>La información médica se encuentra dispersa en textos clínicos sin formato estándar, dificultando su análisis automatizado.</p>
+            </div>
+            <div class="problem-card">
+                <div class="problem-icon">⚙️</div>
+                <h3>Carencia de Soluciones Prácticas</h3>
+                <p>Falta de herramientas especializadas que permitan procesar eficientemente documentos médicos en español.</p>
+            </div>
+            <div class="problem-card">
+                <div class="problem-icon">🔧</div>
+                <h3>Limitaciones en Herramientas</h3>
+                <p>Las herramientas existentes no están optimizadas para el dominio médico en idioma español.</p>
+            </div>
+            <div class="problem-card">
+                <div class="problem-icon">🇪🇸</div>
+                <h3>Falta de Modelos en Español</h3>
+                <p>Escasez de modelos de lenguaje entrenados específicamente para textos médicos en español.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Objetivos -->
+    <section class="container fade-in">
+        <div class="section-header">
+            <div class="section-number">02</div>
+            <h2>Objetivos</h2>
+            <p class="section-description">Metas del proyecto de investigación</p>
+        </div>
+
+        <div class="objectives-container">
+            <div class="objective-main">
+                <h3>Objetivo Principal</h3>
+                <p>Aplicar modelos basados en Transformers para el reconocimiento de entidades médicas y clasificación automática de documentos clínicos en español.</p>
+            </div>
+
+            <div class="objective-specific">
+                <div class="spec-item">
+                    <div class="spec-number">01</div>
+                    <p><strong>Implementar NER</strong> utilizando modelos Transformer preentrenados para identificar entidades médicas clave en textos clínicos.</p>
+                </div>
+                <div class="spec-item">
+                    <div class="spec-number">02</div>
+                    <p><strong>Desarrollar clasificación automática</strong> de documentos médicos según categorías clínicas relevantes.</p>
+                </div>
+                <div class="spec-item">
+                    <div class="spec-number">03</div>
+                    <p><strong>Evaluar y comparar</strong> el rendimiento de diferentes modelos Transformer en el dominio médico español.</p>
+                </div>
+                <div class="spec-item">
+                    <div class="spec-number">04</div>
+                    <p><strong>Validar la efectividad</strong> del sistema con datos reales de documentos clínicos de Loja, Ecuador.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Justificación -->
+    <section class="container fade-in">
+        <div class="section-header">
+            <div class="section-number">03</div>
+            <h2>Justificación</h2>
+        </div>
+
+        <div class="problem-grid">
+            <div class="problem-card">
+                <div class="problem-icon">🔬</div>
+                <h3>Comparación de Modelos en Español</h3>
+                <p>Necesidad de evaluar sistemáticamente modelos de lenguaje especializados en el procesamiento de textos médicos en español.</p>
+            </div>
+            <div class="problem-card">
+                <div class="problem-icon">📊</div>
+                <h3>Estructuración de Datos</h3>
+                <p>Transformar información médica no estructurada en datos procesables para mejorar la toma de decisiones clínicas.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Metodología -->
+    <section class="container fade-in">
+        <div class="section-header">
+            <div class="section-number">04</div>
+            <h2>Metodología</h2>
+            <p class="section-description">Proceso sistemático de desarrollo del proyecto</p>
+        </div>
+
+        <div style="display: grid; gap: 3rem;">
+            
+            <!-- Preparación de Datos -->
+            <div style="background: white; border-radius: 25px; overflow: hidden; box-shadow: var(--shadow);">
+                <div style="background: linear-gradient(135deg, #0A4D68 0%, #088395 100%); padding: 2rem; color: white;">
+                    <div style="display: flex; align-items: center; gap: 1.5rem;">
+                        <div style="width: 70px; height: 70px; background: rgba(255, 255, 255, 0.2); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; backdrop-filter: blur(10px);">
+                            📊
+                        </div>
+                        <div>
+                            <h3 style="font-family: 'Unbounded', sans-serif; font-size: 1.8rem; margin: 0 0 0.5rem 0; font-weight: 800;">Preparación de Datos</h3>
+                            <p style="margin: 0; opacity: 0.9; font-size: 1.05rem;">Fase fundamental para garantizar calidad y consistencia</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="padding: 2.5rem;">
+                    <div style="display: grid; gap: 2rem;">
+                        
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #05C3DD 0%, #088395 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(5, 195, 221, 0.3);">
+                                1
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Selección de Corpus Médicos</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0;">Selección de corpus médicos en español, previamente anotados y anonimizados para garantizar privacidad y calidad de los datos de entrenamiento.</p>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #05C3DD 0%, #088395 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(5, 195, 221, 0.3);">
+                                2
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Consolidación de Datos</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0;">Unificación de múltiples fuentes de datos en un único archivo CSV estructurado, facilitando el procesamiento y análisis posterior.</p>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #05C3DD 0%, #088395 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(5, 195, 221, 0.3);">
+                                3
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Limpieza y Normalización</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0 0 1rem 0;">Aplicación de técnicas de preprocesamiento de textos clínicos para eliminar ruido y estandarizar formatos:</p>
+                                <ul style="margin: 0; padding-left: 1.5rem; color: #555; line-height: 1.8;">
+                                    <li>Eliminación de stopwords y caracteres especiales</li>
+                                    <li>Normalización de términos médicos y abreviaturas</li>
+                                    <li>Corrección ortográfica y unificación de formato</li>
+                                    <li>Reducción promedio del 50% en palabras manteniendo información clave</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #05C3DD 0%, #088395 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(5, 195, 221, 0.3);">
+                                4
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Anotación NER con Esquema BIO</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0 0 1rem 0;">Implementación del esquema BIO (Begin, Inside, Outside) para etiquetar entidades médicas:</p>
+                                <div style="background: rgba(5, 195, 221, 0.05); padding: 1.2rem; border-radius: 10px; border-left: 4px solid var(--accent);">
+                                    <p style="margin: 0; color: #444; line-height: 1.7;">
+                                        <strong style="color: var(--secondary);">B-</strong> inicio de entidad | 
+                                        <strong style="color: var(--secondary);">I-</strong> continuación de entidad | 
+                                        <strong style="color: var(--secondary);">O</strong> fuera de entidad
+                                    </p>
+                                </div>
+                                <p style="color: #555; line-height: 1.7; margin: 1rem 0 0 0;">Verificación de calidad mediante validación cruzada y revisión manual.</p>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #05C3DD 0%, #088395 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(5, 195, 221, 0.3);">
+                                5
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Segmentación y Tokenización</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0;">Preparación de textos compatibles con arquitecturas Transformer mediante tokenización especializada y segmentación adecuada al modelo seleccionado.</p>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #05C3DD 0%, #088395 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(5, 195, 221, 0.3);">
+                                6
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Balanceo y Partición</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0 0 1rem 0;">Estrategias para garantizar distribución equilibrada:</p>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                                    <div style="background: #f0f9ff; padding: 1rem; border-radius: 10px; text-align: center; border: 2px solid #0ea5e9;">
+                                        <div style="font-size: 1.8rem; margin-bottom: 0.5rem;">🎯</div>
+                                        <strong style="color: #0369a1;">Balanceo de clases</strong>
+                                    </div>
+                                    <div style="background: #fef3c7; padding: 1rem; border-radius: 10px; text-align: center; border: 2px solid #f59e0b;">
+                                        <div style="font-size: 1.8rem; margin-bottom: 0.5rem;">📈</div>
+                                        <strong style="color: #b45309;">Conjunto entrenamiento</strong>
+                                    </div>
+                                    <div style="background: #f0fdf4; padding: 1rem; border-radius: 10px; text-align: center; border: 2px solid #10b981;">
+                                        <div style="font-size: 1.8rem; margin-bottom: 0.5rem;">🧪</div>
+                                        <strong style="color: #047857;">Conjunto prueba</strong>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Implementación de Modelos -->
+            <div style="background: white; border-radius: 25px; overflow: hidden; box-shadow: var(--shadow);">
+                <div style="background: linear-gradient(135deg, #088395 0%, #05C3DD 100%); padding: 2rem; color: white;">
+                    <div style="display: flex; align-items: center; gap: 1.5rem;">
+                        <div style="width: 70px; height: 70px; background: rgba(255, 255, 255, 0.2); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; backdrop-filter: blur(10px);">
+                            ⚙️
+                        </div>
+                        <div>
+                            <h3 style="font-family: 'Unbounded', sans-serif; font-size: 1.8rem; margin: 0 0 0.5rem 0; font-weight: 800;">Implementación de Modelos</h3>
+                            <p style="margin: 0; opacity: 0.9; font-size: 1.05rem;">Configuración y entrenamiento de arquitecturas Transformer</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="padding: 2.5rem;">
+                    <div style="display: grid; gap: 2rem;">
+                        
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);">
+                                1
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Modelos Preentrenados del Dominio Clínico</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0 0 1rem 0;">Selección de modelos especializados en procesamiento de lenguaje médico:</p>
+                                <div style="display: grid; gap: 1rem;">
+                                    <div style="background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); padding: 1.2rem; border-radius: 12px; border-left: 4px solid #0ea5e9;">
+                                        <strong style="color: #0369a1; display: block; margin-bottom: 0.5rem;">🔬 BERT y RoBERTa</strong>
+                                        <span style="color: #555; font-size: 0.95rem;">Modelos base de Transformers adaptados</span>
+                                    </div>
+                                    <div style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); padding: 1.2rem; border-radius: 12px; border-left: 4px solid #10b981;">
+                                        <strong style="color: #047857; display: block; margin-bottom: 0.5rem;">🧬 BioBERT / Clinical BERT</strong>
+                                        <span style="color: #555; font-size: 0.95rem;">Especializados en textos biomédicos</span>
+                                    </div>
+                                    <div style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); padding: 1.2rem; border-radius: 12px; border-left: 4px solid #f59e0b;">
+                                        <strong style="color: #b45309; display: block; margin-bottom: 0.5rem;">🇪🇸 MEDSPANER / FMMOLINA</strong>
+                                        <span style="color: #555; font-size: 0.95rem;">Optimizados para español médico</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);">
+                                2
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Fine-tuning para NER y Clasificación</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0 0 1rem 0;">Ajuste fino de los modelos preentrenados utilizando datos específicos del dominio médico en español para optimizar el rendimiento en tareas de:</p>
+                                <ul style="margin: 0; padding-left: 1.5rem; color: #555; line-height: 1.8;">
+                                    <li><strong>Named Entity Recognition (NER):</strong> Identificación de entidades médicas específicas</li>
+                                    <li><strong>Clasificación de documentos:</strong> Categorización automática por tipo de patología</li>
+                                    <li>Ajuste de capas finales manteniendo representaciones preentrenadas</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);">
+                                3
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Arquitecturas Especializadas y Embeddings UMLS</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0 0 1rem 0;">Integración de conocimiento médico estructurado mediante:</p>
+                                <div style="background: rgba(245, 158, 11, 0.05); padding: 1.2rem; border-radius: 10px; border-left: 4px solid #f59e0b;">
+                                    <p style="margin: 0 0 0.8rem 0; color: #444;"><strong style="color: #b45309;">UMLS (Unified Medical Language System):</strong> Sistema unificado que proporciona embeddings enriquecidos con relaciones semánticas entre conceptos médicos.</p>
+                                    <p style="margin: 0; color: #444;">Esto permite capturar relaciones complejas entre términos médicos que no serían evidentes solo con el texto.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(245, 158, 11, 0.3);">
+                                4
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Optimización y Validación Continua</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0 0 1rem 0;">Estrategias para garantizar el mejor rendimiento:</p>
+                                <ul style="margin: 0; padding-left: 1.5rem; color: #555; line-height: 1.8;">
+                                    <li><strong>AdamW:</strong> Optimizador adaptativo con weight decay para mejor generalización</li>
+                                    <li><strong>Learning rate scheduling:</strong> Ajuste dinámico de la tasa de aprendizaje</li>
+                                    <li><strong>Early stopping:</strong> Prevención de sobreajuste mediante monitoreo de validación</li>
+                                    <li><strong>Cross-validation:</strong> Validación cruzada para robustez del modelo</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Evaluación -->
+            <div style="background: white; border-radius: 25px; overflow: hidden; box-shadow: var(--shadow);">
+                <div style="background: linear-gradient(135deg, #059669 0%, #10b981 100%); padding: 2rem; color: white;">
+                    <div style="display: flex; align-items: center; gap: 1.5rem;">
+                        <div style="width: 70px; height: 70px; background: rgba(255, 255, 255, 0.2); border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; backdrop-filter: blur(10px);">
+                            📊
+                        </div>
+                        <div>
+                            <h3 style="font-family: 'Unbounded', sans-serif; font-size: 1.8rem; margin: 0 0 0.5rem 0; font-weight: 800;">Evaluación de Modelos</h3>
+                            <p style="margin: 0; opacity: 0.9; font-size: 1.05rem;">Métricas y análisis de rendimiento</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="padding: 2.5rem;">
+                    <div style="display: grid; gap: 2rem;">
+                        
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);">
+                                1
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Métricas Estándar de Clasificación</h4>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-top: 1rem;">
+                                    <div style="background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%); padding: 1.2rem; border-radius: 12px; text-align: center; border: 2px solid #3b82f6;">
+                                        <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">🎯</div>
+                                        <strong style="color: #1e40af; display: block; font-size: 0.95rem;">Accuracy</strong>
+                                        <span style="color: #64748b; font-size: 0.85rem;">Precisión global</span>
+                                    </div>
+                                    <div style="background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%); padding: 1.2rem; border-radius: 12px; text-align: center; border: 2px solid #ec4899;">
+                                        <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">📐</div>
+                                        <strong style="color: #be185d; display: block; font-size: 0.95rem;">Precision</strong>
+                                        <span style="color: #64748b; font-size: 0.85rem;">Predicciones correctas</span>
+                                    </div>
+                                    <div style="background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); padding: 1.2rem; border-radius: 12px; text-align: center; border: 2px solid #f59e0b;">
+                                        <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">🔍</div>
+                                        <strong style="color: #b45309; display: block; font-size: 0.95rem;">Recall</strong>
+                                        <span style="color: #64748b; font-size: 0.85rem;">Cobertura total</span>
+                                    </div>
+                                    <div style="background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%); padding: 1.2rem; border-radius: 12px; text-align: center; border: 2px solid #10b981;">
+                                        <div style="font-size: 1.5rem; margin-bottom: 0.5rem;">⚖️</div>
+                                        <strong style="color: #047857; display: block; font-size: 0.95rem;">F1-Score</strong>
+                                        <span style="color: #64748b; font-size: 0.85rem;">Media armónica</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);">
+                                2
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Evaluación NER a Nivel de Entidad Exacta</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0 0 1rem 0;">Análisis detallado del reconocimiento de entidades considerando:</p>
+                                <ul style="margin: 0; padding-left: 1.5rem; color: #555; line-height: 1.8;">
+                                    <li><strong>Coincidencia exacta:</strong> La entidad debe identificarse completamente con límites correctos</li>
+                                    <li><strong>Tipo correcto:</strong> Clasificación precisa de la categoría de entidad (DISO, PROC, ANAT, etc.)</li>
+                                    <li><strong>Nivel de confianza:</strong> Probabilidad asignada por el modelo a cada predicción</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; gap: 1.5rem; align-items: start;">
+                            <div style="min-width: 50px; height: 50px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; font-size: 1.3rem; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);">
+                                3
+                            </div>
+                            <div style="flex: 1;">
+                                <h4 style="color: var(--primary); font-weight: 700; margin: 0 0 0.8rem 0; font-size: 1.2rem;">Sensitivity y Specificity</h4>
+                                <p style="color: #555; line-height: 1.7; margin: 0 0 1rem 0;">Métricas complementarias para evaluación clínica:</p>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                                    <div style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); padding: 1.5rem; border-radius: 12px; border-left: 4px solid #10b981;">
+                                        <strong style="color: #047857; display: block; margin-bottom: 0.8rem; font-size: 1.1rem;">Sensitivity (Sensibilidad)</strong>
+                                        <p style="color: #555; font-size: 0.95rem; margin: 0;">Capacidad de identificar correctamente casos positivos (verdaderos positivos).</p>
+                                    </div>
+                                    <div style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); padding: 1.5rem; border-radius: 12px; border-left: 4px solid #3b82f6;">
+                                        <strong style="color: #1e40af; display: block; margin-bottom: 0.8rem; font-size: 1.1rem;">Specificity (Especificidad)</strong>
+                                        <p style="color: #555; font-size: 0.95rem; margin: 0;">Capacidad de identificar correctamente casos negativos (verdaderos negativos).</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Estado del Arte -->
+    <section class="container fade-in" style="background: #f8f9fa; padding: 5rem 2rem; border-radius: 30px; margin-top: 3rem;">
+        <div class="section-header">
+            <div class="section-number">05</div>
+            <h2>Estado del Arte</h2>
+            <p class="section-description">Fundamentos teóricos y trabajos relacionados</p>
+        </div>
+
+        <div style="margin-bottom: 4rem;">
+            <h3 style="font-family: 'Unbounded', sans-serif; font-size: 1.8rem; color: var(--primary); margin-bottom: 2rem; text-align: center;">Fundamentos Conceptuales</h3>
+            <div class="results-grid">
+                <div class="result-card">
+                    <div class="result-header">
+                        <h3>Modelo BERT y sus variantes</h3>
+                    </div>
+                    <div class="result-body">
+                        <p><strong>Base conceptual del aprendizaje profundo bidireccional</strong> que sustenta tareas como NER y clasificación mediante representaciones ajustables al dominio médico.</p>
+                        <p style="margin-top: 1rem;"><em>Devlin et al., 2018</em></p>
+                    </div>
+                </div>
+
+                <div class="result-card">
+                    <div class="result-header">
+                        <h3>Fine-tuning en tareas especializadas</h3>
+                    </div>
+                    <div class="result-body">
+                        <p>Adaptación de modelos generales a <strong>contextos médicos concretos</strong> mediante reentrenamiento supervisado con datos anotados.</p>
+                        <p style="margin-top: 1rem;"><em>Huang et al., 2019</em></p>
+                    </div>
+                </div>
+
+                <div class="result-card">
+                    <div class="result-header">
+                        <h3>NER en salud digital</h3>
+                    </div>
+                    <div class="result-body">
+                        <p>Extraer información estructurada de textos clínicos, <strong>facilitando procesos automatizados</strong> en entornos hospitalarios.</p>
+                        <p style="margin-top: 1rem;"><em>Lee et al., 2020</em></p>
+                    </div>
+                </div>
+
+                <div class="result-card">
+                    <div class="result-header">
+                        <h3>Clasificación multietiqueta</h3>
+                    </div>
+                    <div class="result-body">
+                        <p>Fundamenta la <strong>categorización simultánea</strong> por múltiples criterios clínicos, como síntomas, diagnósticos o tratamientos.</p>
+                        <p style="margin-top: 1rem;"><em>Zhuang et al., 2025</em></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <h3 style="font-family: 'Unbounded', sans-serif; font-size: 1.8rem; color: var(--primary); margin-bottom: 2rem; text-align: center;">Trabajos Relacionados</h3>
+            
+            <div class="conclusions-grid">
+                <div class="conclusion-item" style="border-left-color: var(--secondary);">
+                    <h4 style="font-family: 'Unbounded', sans-serif; color: var(--primary); margin-bottom: 0.8rem; font-size: 1.2rem;">Deep learning for named entity recognition in Turkish radiology reports</h4>
+                    <p>Demuestra la eficacia de modelos BERT adaptados (BioBERTurk) para NER en <strong>idiomas con escasos recursos</strong>, validando la importancia del ajuste lingüístico y clínico.</p>
+                    <p style="margin-top: 0.8rem; color: var(--accent); font-weight: 600;"><em>Abdullahi et al., 2025</em></p>
+                </div>
+
+                <div class="conclusion-item" style="border-left-color: #d97706;">
+                    <h4 style="font-family: 'Unbounded', sans-serif; color: var(--primary); margin-bottom: 0.8rem; font-size: 1.2rem;">Hybrid natural language processing tool for semantic annotation of medical texts in Spanish</h4>
+                    <p><strong>MEDSPANER</strong> es una herramienta híbrida de NER en español que combina reglas lingüísticas, diccionarios médicos y modelos Transformer. Logrando un <strong>F1 de 0.841</strong> en entidades y <strong>0.881</strong> en atributos clínicos.</p>
+                    <p style="margin-top: 0.8rem; color: var(--accent); font-weight: 600;"><em>Campillos-Llanos et al., 2025</em></p>
+                </div>
+
+                <div class="conclusion-item" style="border-left-color: #059669;">
+                    <h4 style="font-family: 'Unbounded', sans-serif; color: var(--primary); margin-bottom: 0.8rem; font-size: 1.2rem;">Transformers for Multi-label Classification of Medical Text: An Empirical Comparison</h4>
+                    <p>Evalúa múltiples modelos, mostrando que <strong>BioBERT supera a métodos tradicionales</strong> en clasificación multietiqueta de enfermedades, subrayando la ventaja de los Transformers en textos clínicos.</p>
+                    <p style="margin-top: 0.8rem; color: var(--accent); font-weight: 600;"><em>Yogarajan, 2025</em></p>
+                </div>
+
+                <div class="conclusion-item" style="border-left-color: #dc2626;">
+                    <h4 style="font-family: 'Unbounded', sans-serif; color: var(--primary); margin-bottom: 0.8rem; font-size: 1.2rem;">Limitations of Transformers on Clinical Text Classification</h4>
+                    <p>Advierte sobre las <strong>limitaciones de BERT en conjuntos desbalanceados</strong> o con textos largos, resaltando la necesidad de adaptar modelos y evaluar su robustez en entornos reales.</p>
+                    <p style="margin-top: 0.8rem; color: var(--accent); font-weight: 600;"><em>Gao et al., 2021</em></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Desarrollo - Flujo del Proceso -->
+    <section class="container fade-in">
+        <div class="section-header">
+            <div class="section-number">06</div>
+            <h2>Desarrollo del Proyecto</h2>
+            <p class="section-description">Flujo de trabajo y proceso metodológico implementado</p>
+        </div>
+
+        <div style="background: white; padding: 3rem; border-radius: 30px; box-shadow: var(--shadow); max-width: 900px; margin: 0 auto;">
+            
+            <!-- Inicio del Proyecto -->
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 2rem;">
+                <div style="background: linear-gradient(135deg, #ec4899 0%, #db2777 100%); color: white; padding: 1rem 2.5rem; border-radius: 50px; font-weight: 700; font-size: 1.1rem; box-shadow: 0 5px 20px rgba(236, 72, 153, 0.4);">
+                    Inicio del proyecto
+                </div>
+            </div>
+
+            <!-- Flecha hacia abajo -->
+            <div style="width: 4px; height: 40px; background: var(--secondary); margin: 0 auto;"></div>
+
+            <!-- FASE INICIAL -->
+            <div style="border: 3px solid var(--dark); border-radius: 15px; padding: 2rem; margin-bottom: 2rem; background: linear-gradient(to bottom, #ffffff 0%, #f8f9fa 100%);">
+                <h3 style="text-align: center; font-family: 'Unbounded', sans-serif; color: var(--primary); margin-bottom: 2rem; font-size: 1.4rem; border-bottom: 2px solid var(--accent); padding-bottom: 0.8rem;">Fase Inicial (Horizontal)</h3>
+                
+                <!-- Recolección de datos -->
+                <div style="border: 2px solid var(--dark); border-radius: 10px; padding: 1.5rem; background: white; margin-bottom: 1.5rem;">
+                    <h4 style="text-align: center; color: var(--primary); margin-bottom: 1rem; font-weight: 700;">Recolección de datos</h4>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div style="border: 2px solid var(--secondary); border-radius: 8px; padding: 1rem; text-align: center; background: rgba(8, 131, 149, 0.05);">
+                            <strong>Dataset prueba BARR2</strong>
+                        </div>
+                        <div style="border: 2px solid var(--secondary); border-radius: 8px; padding: 1rem; text-align: center; background: rgba(8, 131, 149, 0.05);">
+                            <strong>Dataset real clínica Loja</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flecha interna -->
+                <div style="text-align: center; color: var(--secondary); font-size: 2rem; margin: 0.5rem 0;">↓</div>
+
+                <!-- Preparación de datos -->
+                <div style="border: 2px solid var(--dark); border-radius: 10px; padding: 1.5rem; background: white;">
+                    <h4 style="text-align: center; color: var(--primary); margin-bottom: 0.8rem; font-weight: 700;">Preparación de datos</h4>
+                    <div style="border: 2px solid var(--secondary); border-radius: 8px; padding: 1rem; text-align: center; background: rgba(8, 131, 149, 0.05);">
+                        <strong>Preparación y limpieza</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Flecha hacia abajo -->
+            <div style="width: 4px; height: 50px; background: var(--secondary); margin: 0 auto;"></div>
+
+            <!-- IDENTIFICACIÓN DE ENTIDADES -->
+            <div style="border: 3px solid var(--dark); border-radius: 15px; padding: 2rem; margin-bottom: 2rem; background: linear-gradient(to bottom, #ffffff 0%, #f0f9ff 100%);">
+                <h3 style="text-align: center; font-family: 'Unbounded', sans-serif; color: var(--primary); margin-bottom: 2rem; font-size: 1.4rem; border-bottom: 2px solid var(--accent); padding-bottom: 0.8rem;">Identificación de entidades</h3>
+                
+                <div style="display: flex; flex-direction: column; gap: 1rem; align-items: center;">
+                    <div style="border: 2px solid var(--secondary); border-radius: 10px; padding: 1.2rem; width: 100%; max-width: 400px; text-align: center; background: white; font-weight: 600;">
+                        Identificación de entidades
+                    </div>
+                    
+                    <div style="color: var(--secondary); font-size: 2rem;">↓</div>
+                    
+                    <div style="border: 2px solid var(--secondary); border-radius: 10px; padding: 1.2rem; width: 100%; max-width: 400px; text-align: center; background: white; font-weight: 600;">
+                        Evaluación modelos Transformer
+                    </div>
+                    
+                    <div style="color: var(--secondary); font-size: 2rem;">↓</div>
+                    
+                    <div style="border: 2px solid var(--secondary); border-radius: 10px; padding: 1.2rem; width: 100%; max-width: 400px; text-align: center; background: white; font-weight: 600;">
+                        Comparación de resultados
+                    </div>
+                    
+                    <div style="color: var(--secondary); font-size: 2rem;">↓</div>
+                    
+                    <div style="border: 2px solid var(--secondary); border-radius: 10px; padding: 1.2rem; width: 100%; max-width: 400px; text-align: center; background: white; font-weight: 600;">
+                        Selección modelo MEDSPANER
+                    </div>
+                </div>
+            </div>
+
+            <!-- Flecha punteada hacia abajo -->
+            <div style="width: 4px; height: 50px; background: repeating-linear-gradient(to bottom, var(--secondary) 0, var(--secondary) 8px, transparent 8px, transparent 16px); margin: 0 auto;"></div>
+
+            <!-- CLASIFICACIÓN DE DOCUMENTOS -->
+            <div style="border: 3px solid var(--dark); border-radius: 15px; padding: 2rem; margin-bottom: 2rem; background: linear-gradient(to bottom, #ffffff 0%, #fef3c7 100%);">
+                <h3 style="text-align: center; font-family: 'Unbounded', sans-serif; color: var(--primary); margin-bottom: 2rem; font-size: 1.4rem; border-bottom: 2px solid var(--accent); padding-bottom: 0.8rem;">Clasificación documentos</h3>
+                
+                <div style="display: grid; grid-template-columns: 1fr auto 1fr; gap: 1.5rem; align-items: start;">
+                    
+                    <!-- Ruta NER -->
+                    <div style="border: 2px solid var(--dark); border-radius: 10px; padding: 1.5rem; background: white;">
+                        <h4 style="text-align: center; color: var(--primary); margin-bottom: 1.5rem; font-weight: 700; font-size: 1.1rem;">Ruta NER</h4>
+                        <div style="display: flex; flex-direction: column; gap: 1rem; align-items: center;">
+                            <div style="border: 2px solid var(--secondary); border-radius: 8px; padding: 1rem; width: 100%; text-align: center; background: rgba(8, 131, 149, 0.05); font-weight: 600; font-size: 0.95rem;">
+                                Estrategia embeddings MEDSPANER
+                            </div>
+                            <div style="color: var(--secondary); font-size: 1.8rem;">↓</div>
+                            <div style="border: 2px solid var(--secondary); border-radius: 8px; padding: 1rem; width: 100%; text-align: center; background: rgba(8, 131, 149, 0.05); font-weight: 600; font-size: 0.95rem;">
+                                Fine tuning clasificador
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Separador vertical con "con" -->
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%;">
+                        <div style="width: 2px; flex-grow: 1; background: var(--dark);"></div>
+                        <div style="background: var(--dark); color: white; padding: 0.3rem 0.6rem; border-radius: 5px; margin: 0.5rem 0; font-weight: 600; font-size: 0.9rem;">
+                            con
+                        </div>
+                        <div style="width: 2px; flex-grow: 1; background: var(--dark);"></div>
+                    </div>
+
+                    <!-- Ruta Texto -->
+                    <div style="border: 2px solid var(--dark); border-radius: 10px; padding: 1.5rem; background: white;">
+                        <h4 style="text-align: center; color: var(--primary); margin-bottom: 1.5rem; font-weight: 700; font-size: 1.1rem;">Ruta Texto</h4>
+                        <div style="display: flex; flex-direction: column; gap: 1rem; align-items: center;">
+                            <div style="border: 2px solid var(--secondary); border-radius: 8px; padding: 1rem; width: 100%; text-align: center; background: rgba(8, 131, 149, 0.05); font-weight: 600; font-size: 0.95rem;">
+                                Estrategia texto crudo
+                            </div>
+                            <div style="color: var(--secondary); font-size: 1.8rem;">↓</div>
+                            <div style="border: 2px solid var(--secondary); border-radius: 8px; padding: 1rem; width: 100%; text-align: center; background: rgba(8, 131, 149, 0.05); font-weight: 600; font-size: 0.95rem;">
+                                Modelos BERT y RoBERTa
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Flechas convergentes -->
+            <div style="position: relative; height: 60px; margin-bottom: 2rem;">
+                <svg width="100%" height="100%" style="position: absolute; top: 0; left: 0;">
+                    <defs>
+                        <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                            <polygon points="0 0, 10 3, 0 6" fill="#088395" />
+                        </marker>
+                    </defs>
+                    <!-- Línea izquierda -->
+                    <path d="M 30% 0 Q 40% 30, 50% 60" stroke="#088395" stroke-width="3" fill="none" marker-end="url(#arrowhead)"/>
+                    <!-- Línea derecha -->
+                    <path d="M 70% 0 Q 60% 30, 50% 60" stroke="#088395" stroke-width="3" fill="none" marker-end="url(#arrowhead)"/>
+                </svg>
+            </div>
+
+            <!-- RESULTADOS FINALES -->
+            <div style="border: 3px solid var(--dark); border-radius: 15px; padding: 2rem; background: linear-gradient(to bottom, #ffffff 0%, #e0f2fe 100%);">
+                <h3 style="text-align: center; font-family: 'Unbounded', sans-serif; color: var(--primary); margin-bottom: 1.5rem; font-size: 1.4rem; border-bottom: 2px solid var(--accent); padding-bottom: 0.8rem;">Resultados Finales</h3>
+                
+                <div style="border: 2px solid var(--secondary); border-radius: 10px; padding: 1.5rem; background: white; text-align: center; margin-bottom: 1.5rem;">
+                    <strong style="color: var(--primary); font-size: 1.05rem;">Evaluación resultados combinados</strong>
+                </div>
+
+                <!-- Flecha hacia abajo -->
+                <div style="text-align: center; color: var(--secondary); font-size: 2rem; margin: 0.5rem 0;">↓</div>
+
+                <!-- Resultados finales -->
+                <div style="display: flex; justify-content: center;">
+                    <div style="background: linear-gradient(135deg, #ec4899 0%, #db2777 100%); color: white; padding: 1rem 2.5rem; border-radius: 50px; font-weight: 700; font-size: 1.1rem; box-shadow: 0 5px 20px rgba(236, 72, 153, 0.4);">
+                        Resultados finales
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ejemplo de limpieza de datos -->
+        <div style="margin-top: 4rem; background: white; padding: 3rem; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.08);">
+            <h3 style="font-family: 'Unbounded', sans-serif; font-size: 1.5rem; color: var(--primary); margin-bottom: 2rem; text-align: center;">Ejemplo de Preparación y Limpieza de Datos</h3>
+            
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                    <thead>
+                        <tr style="background: var(--gradient); color: white;">
+                            <th style="padding: 1rem; text-align: left; font-weight: 700;">Frase Original</th>
+                            <th style="padding: 1rem; text-align: left; font-weight: 700;">Frase Limpia</th>
+                            <th style="padding: 1rem; text-align: center; font-weight: 700;">Palabras Orig.</th>
+                            <th style="padding: 1rem; text-align: center; font-weight: 700;">Palabras Limpias</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr style="border-bottom: 1px solid #e5e7eb;">
+                            <td style="padding: 1rem; color: #374151;">Varón de 25 años operado de varicocele izquierdo hacia seis meses...</td>
+                            <td style="padding: 1rem; color: #059669; font-weight: 600;">varon años operado varicocele izquierdo hacia seis meses...</td>
+                            <td style="padding: 1rem; text-align: center; font-weight: 700; color: var(--secondary);">24</td>
+                            <td style="padding: 1rem; text-align: center; font-weight: 700; color: var(--accent);">15</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid #e5e7eb;">
+                            <td style="padding: 1rem; color: #374151;">Se le practicó una uretrografía retrógrada y una cistouretrografía...</td>
+                            <td style="padding: 1rem; color: #059669; font-weight: 600;">practico uretrografia retrograda cistouretrografia...</td>
+                            <td style="padding: 1rem; text-align: center; font-weight: 700; color: var(--secondary);">32</td>
+                            <td style="padding: 1rem; text-align: center; font-weight: 700; color: var(--accent);">16</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 1rem; color: #374151;">La sintomatología miccional no se ha vuelto a presentar...</td>
+                            <td style="padding: 1rem; color: #059669; font-weight: 600;">sintomatologia miccional vuelto presentar...</td>
+                            <td style="padding: 1rem; text-align: center; font-weight: 700; color: var(--secondary);">17</td>
+                            <td style="padding: 1rem; text-align: center; font-weight: 700; color: var(--accent);">8</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div style="margin-top: 1.5rem; padding: 1.5rem; background: rgba(5, 195, 221, 0.05); border-left: 4px solid var(--accent); border-radius: 10px;">
+                <p style="color: #374151; margin: 0;">
+                    <strong>Reducción promedio:</strong> La limpieza de datos reduce aproximadamente un <span style="color: var(--accent); font-weight: 700;">50%</span> el número de palabras, eliminando artículos, preposiciones y palabras no relevantes, manteniendo únicamente términos médicos clave.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Resultados - Comparación de Modelos -->
+    <section class="container fade-in">
+        <div class="section-header">
+            <div class="section-number">07</div>
+            <h2>Resultados: Clasificación</h2>
+            <p class="section-description">Comparación de rendimiento entre modelos</p>
+        </div>
+
+        <div class="comparison-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Modelo / Método</th>
+                        <th>Accuracy</th>
+                        <th>Precision (W)</th>
+                        <th>Recall (W)</th>
+                        <th>F1 (W)</th>
+                        <th>Sensitivity</th>
+                        <th>Specificity</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="model-name">BERT Ultra Avanzado + UMLS</td>
+                        <td class="score-high">0.8700</td>
+                        <td class="score-high">0.8686</td>
+                        <td class="score-high">0.8700</td>
+                        <td class="score-high">0.8690</td>
+                        <td class="score-high">0.7707</td>
+                        <td class="score-high">0.9178</td>
+                    </tr>
+                    <tr>
+                        <td class="model-name">RoBERTa Ultra Avanzado + UMLS</td>
+                        <td class="score-high">0.8574</td>
+                        <td class="score-high">0.8570</td>
+                        <td class="score-high">0.8574</td>
+                        <td class="score-high">0.8572</td>
+                        <td class="score-high">0.7756</td>
+                        <td class="score-high">0.8967</td>
+                    </tr>
+                    <tr>
+                        <td class="model-name">BERT + Datos Crudos</td>
+                        <td class="score-high">0.8148</td>
+                        <td class="score-high">0.8272</td>
+                        <td class="score-high">0.8148</td>
+                        <td class="score-high">0.8100</td>
+                        <td class="score-high">0.9333</td>
+                        <td class="score-medium">0.6667</td>
+                    </tr>
+                    <tr>
+                        <td class="model-name">BERT + Embeddings UMLS</td>
+                        <td class="score-medium">0.7000</td>
+                        <td class="score-medium">0.6910</td>
+                        <td class="score-medium">0.7000</td>
+                        <td class="score-medium">0.6297</td>
+                        <td class="score-low">0.1538</td>
+                        <td class="score-high">0.9630</td>
+                    </tr>
+                    <tr>
+                        <td class="model-name">RoBERTa + Embeddings UMLS</td>
+                        <td class="score-medium">0.6750</td>
+                        <td class="score-medium">0.6243</td>
+                        <td class="score-medium">0.6750</td>
+                        <td class="score-medium">0.5833</td>
+                        <td class="score-low">0.0769</td>
+                        <td class="score-high">0.9630</td>
+                    </tr>
+                    <tr>
+                        <td class="model-name">RoBERTa + Datos Crudos</td>
+                        <td class="score-medium">0.5741</td>
+                        <td class="score-medium">0.5802</td>
+                        <td class="score-medium">0.5741</td>
+                        <td class="score-medium">0.5754</td>
+                        <td class="score-medium">0.5667</td>
+                        <td class="score-medium">0.5833</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Resultados NER -->
+    <section class="container fade-in">
+        <div class="section-header">
+            <div class="section-number">08</div>
+            <h2>Reconocimiento de Entidades (NER)</h2>
+            <p class="section-description">Comparación de modelos en la identificación de entidades médicas</p>
+        </div>
+
+        <div class="results-grid">
+            <div class="result-card">
+                <div class="result-header">
+                    <h3>MEDSPANER</h3>
+                    <p style="font-size: 0.9rem; opacity: 0.9;">Modelo Híbrido Especializado</p>
+                </div>
+                <div class="result-body">
+                    <div class="metric-row">
+                        <span class="metric-label">Precisión</span>
+                        <span class="metric-value">Alta</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Confianza</span>
+                        <span class="metric-value">0.999+</span>
+                    </div>
+                    <p style="margin-top: 1rem; color: #666;">Destaca por su alta precisión y adaptación al dominio médico sin necesidad de fine-tuning.</p>
+                </div>
+            </div>
+
+            <div class="result-card">
+                <div class="result-header">
+                    <h3>UMLS_TRIALS</h3>
+                    <p style="font-size: 0.9rem; opacity: 0.9;">Basado en UMLS</p>
+                </div>
+                <div class="result-body">
+                    <div class="metric-row">
+                        <span class="metric-label">Cobertura</span>
+                        <span class="metric-value">Amplia</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Granularidad</span>
+                        <span class="metric-value">Detallada</span>
+                    </div>
+                    <p style="margin-top: 1rem; color: #666;">Excelente identificación de entidades anatómicas y conceptos médicos específicos.</p>
+                </div>
+            </div>
+
+            <div class="result-card">
+                <div class="result-header">
+                    <h3>Clinical BERT</h3>
+                    <p style="font-size: 0.9rem; opacity: 0.9;">Fine-tuned</p>
+                </div>
+                <div class="result-body">
+                    <div class="metric-row">
+                        <span class="metric-label">Adaptabilidad</span>
+                        <span class="metric-value">Buena</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">Confianza</span>
+                        <span class="metric-value">Variable</span>
+                    </div>
+                    <p style="margin-top: 1rem; color: #666;">Requiere fine-tuning pero muestra buenos resultados en clasificación general.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Conclusiones -->
+    <section class="container fade-in">
+        <div class="section-header">
+            <div class="section-number">09</div>
+            <h2>Conclusiones</h2>
+            <p class="section-description">Hallazgos principales del proyecto</p>
+        </div>
+
+        <div class="conclusions-grid">
+            <div class="conclusion-item">
+                <p>El uso de textos clínicos de Loja demostró la <strong>robustez de los modelos</strong>, aunque la limpieza de datos es recomendable para mejorar la interpretación de abreviaturas.</p>
+            </div>
+
+            <div class="conclusion-item">
+                <p>El modelo <strong>MEDSPANER destacó por su alta precisión</strong> y adaptación al dominio médico sin necesidad de fine-tuning, optimizando recursos computacionales.</p>
+            </div>
+
+            <div class="conclusion-item">
+                <p>Aunque BERT funciona bien con texto crudo, el <strong>fine-tuning demostró ser indispensable</strong> para diferenciar patologías complejas y mejorar la clasificación precisa.</p>
+            </div>
+
+            <div class="conclusion-item">
+                <p>Se confirma que los <strong>modelos Transformers son una solución exitosa</strong> para el procesamiento médico en español, justificando la elección de MEDSPANER y BERT Ultra Avanzado.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Recomendaciones -->
+    <section class="container fade-in">
+        <div class="section-header">
+            <div class="section-number">10</div>
+            <h2>Recomendaciones</h2>
+            <p class="section-description">Orientaciones para futuros trabajos</p>
+        </div>
+
+        <div class="recommendations-grid">
+            <div class="recommendation-card">
+                <div class="rec-icon">🔍</div>
+                <p><strong>Análisis previo:</strong> Realizar siempre limpieza y análisis de datos, ya que la calidad condiciona directamente los resultados.</p>
+            </div>
+
+            <div class="recommendation-card">
+                <div class="rec-icon">📋</div>
+                <p><strong>Estandarización:</strong> Fomentar en instituciones de salud el correcto registro de datos clínicos para facilitar el uso de PLN.</p>
+            </div>
+
+            <div class="recommendation-card">
+                <div class="rec-icon">⚡</div>
+                <p><strong>Modelos existentes:</strong> Evaluar primero modelos disponibles antes de entrenar desde cero, ahorrando tiempo y recursos.</p>
+            </div>
+
+            <div class="recommendation-card">
+                <div class="rec-icon">🌐</div>
+                <p><strong>Extensión:</strong> Aplicar la combinación de NER y clasificación en otros contextos clínicos para validar su efectividad en distintos dominios.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-content">
+            <h3 class="footer-title">Proyecto de Titulación</h3>
+            <p style="margin-bottom: 2rem; opacity: 0.8;">Universidad Técnica Particular de Loja</p>
+            
+            <div class="footer-info">
+                <div class="footer-item">
+                    <div class="footer-label">Estudiante</div>
+                    <div class="footer-value">Kevin Joel Bustamante Moncayo</div>
+                </div>
+                <div class="footer-item">
+                    <div class="footer-label">Directora</div>
+                    <div class="footer-value">Ruth María Reategui Rojas</div>
+                </div>
+                <div class="footer-item">
+                    <div class="footer-label">Carrera</div>
+                    <div class="footer-value">Computación</div>
+                </div>
+            </div>
+
+            <div class="footer-copy">
+                <p>© 2025 - NER y Clasificación Automática de Documentos Médicos con Transformers</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Intersection Observer para animaciones
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -100px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.fade-in').forEach(el => {
+            observer.observe(el);
+        });
+
+        // Smooth scroll
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
